@@ -58,7 +58,7 @@ platform = atmelavr
 framework = arduino
 board = megaatmega2560
 lib_deps =
-    willguimont/CanControl@^1.3.2
+    willguimont/CanControl@^1.4.0
 ```
 
 ### 2. Run one motor
@@ -79,7 +79,9 @@ void setup()
 {
     mcp2515.reset();
     mcp2515.setBitrate(CAN_1000KBPS, MCP_8MHZ); // Match module oscillator
-    mcp2515.setNormalOneShotMode();
+    // Use CanControl's helper: MCP2515::setNormalOneShotMode() in autowp-mcp2515 1.3.1
+    // always reports ERROR_FAIL, even on success.
+    CanControl::set_normal_one_shot_mode(mcp2515);
 }
 
 void loop()
@@ -123,6 +125,7 @@ and memory measurements.
 | Symptom | What to check |
 | :--- | :--- |
 | Bus errors | CAN-H/CAN-L wiring and 120Ω termination at each end |
+| MCP2515 reset or setup fails (`ERROR_FAIL`, `TransportFailure`) | SPI wiring, CS pin and 5V power: run the `mega_spi_probe` / `uno_spi_probe` example |
 | No traffic | CS pin, SPI wiring, and oscillator setting (`MCP_8MHZ`, `MCP_16MHZ`, or `MCP_20MHZ`) |
 | Motor does not enable | Configured CAN ID, periodic heartbeat, and CTRE global enable / FRC lock where applicable |
 | Intermittent operation | Heartbeat timing, command spacing, and regular `update()` calls in queued mode |

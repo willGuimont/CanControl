@@ -45,7 +45,8 @@ For Talon SRX or Victor SPX, send CTRE global enable about every 20 ms:
 
 Send commands at **115200 baud**, ending each line with a newline.
 Omit the ID (or use 0) to target all/default motors. The basic sketch accepts its
-configured motor ID; the queued and stateless sketches accept IDs 1–4.
+configured motor ID; the queued and stateless sketches accept IDs 1 to `EXAMPLE_MOTOR_COUNT`
+(4 on Uno, 1 on Mega).
 Unsupported IDs are rejected without changing motor commands.
 
 | Command | Syntax | Example | Description |
@@ -53,7 +54,7 @@ Unsupported IDs are rejected without changing motor commands.
 | **Speed / Duty Cycle** | `[<id>]s<float>` | `s0.25` or `1s0.5` | Set duty cycle / speed [-1.0, 1.0] |
 | **Position** | `[<id>]p<float>` | `p12.5` or `2p-5.0` | Set position setpoint |
 | **Stop** | `[<id>]x` | `x` or `1x` | Stop motor(s) |
-| **Help** | `h` | `h` | Print available commands |
+| **Help** | `h` | `h` | Print available commands (main.cpp) |
 | **Homing Start** | `z` | `z` | Start homing (main.cpp) |
 | **Homing Cancel** | `c` | `c` | Cancel homing and stop (main.cpp) |
 
