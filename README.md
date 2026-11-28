@@ -125,7 +125,7 @@ and memory measurements.
 | Symptom | What to check |
 | :--- | :--- |
 | Bus errors | CAN-H/CAN-L wiring and 120Ω termination at each end |
-| MCP2515 reset or setup fails (`ERROR_FAIL`, `TransportFailure`) | SPI wiring, CS pin and 5V power: run the `mega_spi_probe` / `uno_spi_probe` example |
+| MCP2515 reset or setup fails (`ERROR_FAIL`, `TransportFailure`) | SPI wiring (SO/SI/SCK/CS to the board's SPI pins, not swapped), CS pin, 5V power and shared ground |
 | No traffic | CS pin, SPI wiring, and oscillator setting (`MCP_8MHZ`, `MCP_16MHZ`, or `MCP_20MHZ`) |
 | Motor does not enable | Configured CAN ID, periodic heartbeat, and CTRE global enable / FRC lock where applicable |
 | Intermittent operation | Heartbeat timing, command spacing, and regular `update()` calls in queued mode |

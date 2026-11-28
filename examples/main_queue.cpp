@@ -54,7 +54,7 @@ void setup()
     can_controller.set_heartbeat(false); // Keep motors disabled until they are configured.
     if (can_controller.setup(CAN_1000KBPS, MCP_8MHZ) != CanController::Error::Ok)
     {
-        Serial.println(F("MCP2515 setup failed: check wiring (try the spi_probe example)."));
+        Serial.println(F("MCP2515 setup failed: check SPI wiring, CS pin and 5V power."));
         return;
     }
 

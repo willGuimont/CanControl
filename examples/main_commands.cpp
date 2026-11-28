@@ -60,7 +60,7 @@ void setup()
     if (mcp.reset() != MCP2515::ERROR_OK || mcp.setBitrate(CAN_1000KBPS, MCP_8MHZ) != MCP2515::ERROR_OK ||
         set_normal_one_shot_mode(mcp) != MCP2515::ERROR_OK)
     {
-        Serial.println(F("MCP2515 setup failed: check wiring (try the spi_probe example)."));
+        Serial.println(F("MCP2515 setup failed: check SPI wiring, CS pin and 5V power."));
         return;
     }
     for (uint8_t id = 1; id <= MOTOR_COUNT; ++id)
