@@ -57,6 +57,11 @@ namespace CanControl
         return dispatch_frame(Commands::SparkMax::build_reset_safe_parameters(device_id_));
     }
 
+    MCP2515::ERROR SparkMax::enable_status_frames(uint16_t mask)
+    {
+        return dispatch_frame(Commands::SparkMax::build_status_frames_enabled(device_id_, mask));
+    }
+
     MCP2515::ERROR SparkMax::set_primary_encoder_position(float position, uint8_t data_type)
     {
         return dispatch_frame(Commands::SparkMax::build_primary_encoder_position(device_id_, position, data_type));

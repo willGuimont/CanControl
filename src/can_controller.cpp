@@ -52,16 +52,29 @@ namespace CanControl
 
     MCP2515::ERROR CanController::set_normal_one_shot_mode()
     {
-        return transport_ ? transport_->set_normal_one_shot_mode() : controller_->setNormalOneShotMode();
+        return transport_ ? transport_->set_normal_one_shot_mode() : CanControl::set_normal_one_shot_mode(*controller_);
     }
 
     MCP2515::ERROR CanController::send_frame(const struct can_frame& frame)
     {
+        MCP2515::ERROR error;
         if (transport_)
-            return transport_->send(frame);
+        {
+            error = transport_->send(frame);
+        }
+        else
+        {
+            struct can_frame copy = frame;
+            error                 = controller_->sendMessage(&copy);
+        }
+        if (error != MCP2515::ERROR_OK)
+            last_failed_frame_id_ = frame.can_id;
+        return error;
+    }
 
-        struct can_frame copy = frame;
-        return controller_->sendMessage(&copy);
+    uint32_t CanController::last_failed_frame_id() const
+    {
+        return last_failed_frame_id_;
     }
 
     unsigned long CanController::now_ms() const
@@ -155,7 +168,11 @@ namespace CanControl
             {
                 time_since_last_heartbeat_ms_ = 0;
                 time_since_last_send_ms_      = 0; // Reset send timer
-                return Error::Ok;                  // Only one frame per update period
+                // The REV secondary heartbeat goes back to back with the universal one (the MCP2515 has
+                // three TX buffers). A failure is reported but does not resend the universal heartbeat.
+                if (secondary_heartbeat_mask_ != 0)
+                    return send_secondary_heartbeat();
+                return Error::Ok; // Only one heartbeat slot per update period
             }
             return error;
         }
@@ -259,6 +276,35 @@ namespace CanControl
         can_frame      frame = heartbeat_to_canframe(heartbeat_state_);
         MCP2515::ERROR err   = send_frame(frame);
         return from_transport_error(err);
+    }
+
+    CanController::Error CanController::send_secondary_heartbeat()
+    {
+        can_frame frame =
+            Commands::to_can_frame(Commands::SparkMax::build_secondary_heartbeat(secondary_heartbeat_mask_));
+        return from_transport_error(send_frame(frame));
+    }
+
+    CanController::Error CanController::set_secondary_heartbeat_device(uint8_t device_id, bool enabled)
+    {
+        if (device_id > 63)
+            return Error::InvalidArgument;
+        const uint64_t bit = uint64_t(1) << device_id;
+        if (enabled)
+            secondary_heartbeat_mask_ |= bit;
+        else
+            secondary_heartbeat_mask_ &= ~bit;
+        return Error::Ok;
+    }
+
+    void CanController::set_secondary_heartbeat_mask(uint64_t enabled_mask)
+    {
+        secondary_heartbeat_mask_ = enabled_mask;
+    }
+
+    uint64_t CanController::secondary_heartbeat_mask() const
+    {
+        return secondary_heartbeat_mask_;
     }
 
     CanController::Error CanController::send_ctre_global_enable()

@@ -8,8 +8,8 @@ Run these commands from the repository root after [cloning](../CONTRIBUTING.md).
 | Example | Source | Uno environment | Mega environment |
 | :--- | :--- | :--- | :--- |
 | One Spark MAX, position control, homing, and telemetry | [main.cpp](main.cpp) | `uno` | `mega` |
-| Four Spark MAX motors with automatic scheduling | [main_queue.cpp](main_queue.cpp) | `uno_queue` | `mega_queue` |
-| Four Spark MAX motors with manual scheduling | [main_commands.cpp](main_commands.cpp) | `uno_commands` | `mega_commands` |
+| Spark MAX motors with automatic scheduling (Uno: 4, Mega: 1) | [main_queue.cpp](main_queue.cpp) | `uno_queue` | `mega_queue` |
+| Spark MAX motors with manual scheduling (Uno: 4, Mega: 1) | [main_commands.cpp](main_commands.cpp) | `uno_commands` | `mega_commands` |
 
 For example, upload the queued sketch to a Mega and open its serial monitor:
 
@@ -64,21 +64,23 @@ with percentages of each PlatformIO target's available capacity.
 
 | Example | Board | Motors | PlatformIO environment | SRAM used / available | Flash used / available |
 | :--- | :--- | ---: | :--- | ---: | ---: |
-| Basic OOP | Uno | 1 | `uno` | 977 / 2,048 B (47.7%) | 12,992 / 32,256 B (40.3%) |
-| Queued OOP | Uno | 4 | `uno_queue` | 774 / 2,048 B (37.8%) | 14,496 / 32,256 B (44.9%) |
-| Stateless commands | Uno | 4 | `uno_commands` | 267 / 2,048 B (13.0%) | 7,902 / 32,256 B (24.5%) |
-| Basic OOP | Mega 2560 | 1 | `mega` | 977 / 8,192 B (11.9%) | 13,694 / 253,952 B (5.4%) |
-| Queued OOP | Mega 2560 | 4 | `mega_queue` | 1,670 / 8,192 B (20.4%) | 15,248 / 253,952 B (6.0%) |
-| Stateless commands | Mega 2560 | 4 | `mega_commands` | 267 / 8,192 B (3.3%) | 8,540 / 253,952 B (3.4%) |
+| Basic OOP | Uno | 1 | `uno` | 981 / 2,048 B (47.9%) | 13,326 / 32,256 B (41.3%) |
+| Queued OOP | Uno | 4 | `uno_queue` | 758 / 2,048 B (37.0%) | 11,776 / 32,256 B (36.5%) |
+| Stateless commands | Uno | 4 | `uno_commands` | 280 / 2,048 B (13.7%) | 7,782 / 32,256 B (24.1%) |
+| Basic OOP | Mega 2560 | 1 | `mega` | 981 / 8,192 B (12.0%) | 14,036 / 253,952 B (5.5%) |
+| Queued OOP | Mega 2560 | 1 | `mega_queue` | 1,470 / 8,192 B (17.9%) | 12,124 / 253,952 B (4.8%) |
+| Stateless commands | Mega 2560 | 1 | `mega_commands` | 265 / 8,192 B (3.2%) | 8,442 / 253,952 B (3.3%) |
 
 - **Basic OOP** ([`examples/main.cpp`](main.cpp)): one Spark MAX, serial
   commands, position control, and homing with received telemetry.
-- **Queued OOP** ([`examples/main_queue.cpp`](main_queue.cpp)): four
-  Spark MAX motors, per-motor commands, and automatic scheduling. The Uno build
-  uses an eight-frame queue (`-DCANCONTROL_QUEUE_SIZE=8`); the Mega build uses the default 64 frames.
+- **Queued OOP** ([`examples/main_queue.cpp`](main_queue.cpp)): one to four
+  Spark MAX motors (CAN IDs 1..N, set with `-DEXAMPLE_MOTOR_COUNT=N`, default 4), per-motor
+  commands, and automatic scheduling. The Uno build drives four motors with an eight-frame queue
+  (`-DCANCONTROL_QUEUE_SIZE=8`); the Mega build drives one motor with the default 64-frame queue.
 - **Stateless commands** ([`examples/main_commands.cpp`](main_commands.cpp)):
-  four Spark MAX motors with per-motor setpoints, manual round-robin scheduling, and a
-  fixed serial input buffer. No motor objects or configuration queue.
+  one to four Spark MAX motors (`-DEXAMPLE_MOTOR_COUNT=N`, default 4; the Mega build uses 1) with
+  per-motor setpoints, manual round-robin scheduling, and a fixed serial input buffer. Configuration
+  frames are retried a few times since one-shot mode does not retransmit. No motor objects or queue.
 
 These examples have different features, so their totals illustrate practical
 memory use rather than comparing identical workloads. The standalone CAN sniffer

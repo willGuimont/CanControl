@@ -118,6 +118,31 @@ namespace CanControl
                 return set_duty_cycle(controller, device_id, 0.0f);
             }
 
+            Frame build_status_frames_enabled(uint8_t device_id, uint16_t mask)
+            {
+                LowLevel::SparkMax::Spark_SET_STATUSES_ENABLED_t frame{};
+                frame.MASK             = mask;
+                frame.ENABLED_BITFIELD = mask;
+                return LowLevel::SparkMax::spark_build_SET_STATUSES_ENABLED(device_id, &frame);
+            }
+
+            MCP2515::ERROR enable_status_frames(MCP2515& controller, uint8_t device_id, uint16_t mask)
+            {
+                return send(controller, build_status_frames_enabled(device_id, mask));
+            }
+
+            Frame build_secondary_heartbeat(uint64_t enabled_mask)
+            {
+                LowLevel::SparkMax::Spark_SECONDARY_HEARTBEAT_t frame{};
+                frame.ENABLED_SPARKS_BITFIELD = enabled_mask;
+                return LowLevel::SparkMax::spark_build_SECONDARY_HEARTBEAT(0, &frame);
+            }
+
+            MCP2515::ERROR send_secondary_heartbeat(MCP2515& controller, uint64_t enabled_mask)
+            {
+                return send(controller, build_secondary_heartbeat(enabled_mask));
+            }
+
             Frame build_parameter(uint8_t device_id, uint8_t parameter_id, uint32_t raw_value)
             {
                 return LowLevel::SparkMax::build_parameter_frame(device_id, parameter_id, raw_value);

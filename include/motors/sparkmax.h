@@ -1,5 +1,6 @@
 #pragma once
 
+#include "commands.h"
 #include "low_level/low_sparkmax.h"
 #include "low_level/low_sparkmax_params.h"
 #include "sparkmax_status.h"
@@ -153,6 +154,13 @@ namespace CanControl
          * @return MCP2515::ERROR Status of the transmission.
          */
         MCP2515::ERROR reset_safe_parameters();
+
+        /**
+         * @brief Enables periodic status frames (default: status 0..8). A SPARK forgets this on reset.
+         *
+         * @return MCP2515::ERROR Status of the transmission.
+         */
+        MCP2515::ERROR enable_status_frames(uint16_t mask = Commands::SparkMax::DEFAULT_STATUS_MASK);
 
         /**
          * @brief Set the primary encoder position (in rotations).

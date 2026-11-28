@@ -255,7 +255,8 @@ void setup()
         Serial.println();
 
         // Necessary for the mcp2515 to not wait for an ACK
-        setupErr = mcp2515.setNormalOneShotMode();
+        // (CanControl's helper works around autowp-mcp2515 1.3.1 always reporting ERROR_FAIL here)
+        setupErr = set_normal_one_shot_mode(mcp2515);
         delay(10);
         Serial.print("MCP2515 setNormalOneShotMode: ");
         Serial.println(mcpErrorToString(setupErr));
@@ -306,6 +307,15 @@ void loop()
         // TalonSRX and VictorSPX need a global enable
         // TalonSrx::send_global_enable(mcp2515, true);
         heartbeat_last_sent = now;
+    }
+
+    // A SPARK forgets which status frames are enabled when it resets; re-enable them every second
+    // so position and limit-switch telemetry keep arriving.
+    static unsigned long status_enable_last_sent = 0;
+    if (now - status_enable_last_sent >= 1000)
+    {
+        spark.enable_status_frames();
+        status_enable_last_sent = now;
     }
 
     // SparkMax can be sent speed only on change

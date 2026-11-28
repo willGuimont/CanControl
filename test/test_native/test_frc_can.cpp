@@ -266,9 +266,13 @@ void test_spark_queued_sends_control_and_configuration_frames()
     TEST_ASSERT_EQUAL(MCP2515::ERROR_OK, spark.set_pid_p(0.25f));
     TEST_ASSERT_TRUE(controller.flush(1, 10) == CanController::Error::Ok);
 
+    // The first periodic slot re-enables the status frames, the next one sends the setpoint.
     TEST_ASSERT_EQUAL(MCP2515::ERROR_OK, spark.set_duty_cycle(0.5f));
     controller.update(0);
     TEST_ASSERT_EQUAL_size_t(2, transport.sent.size());
+    assert_frame_equal(Commands::to_can_frame(Commands::SparkMax::build_status_frames_enabled(3)), transport.sent[1]);
+    controller.update(0);
+    TEST_ASSERT_EQUAL_size_t(3, transport.sent.size());
 
     LowLevel::SparkMax::Spark_DUTY_CYCLE_SETPOINT_t values{};
     values.SETPOINT                    = 0.5f;
@@ -277,7 +281,67 @@ void test_spark_queued_sends_control_and_configuration_frames()
     values.ARBITRARY_FEEDFORWARD_UNITS = 1;
     can_frame expected{};
     LowLevel::basic_to_can_frame(LowLevel::SparkMax::spark_build_DUTY_CYCLE_SETPOINT(3, &values), &expected);
-    assert_frame_equal(expected, transport.sent[1]);
+    assert_frame_equal(expected, transport.sent[2]);
+}
+
+void test_spark_queued_reenables_status_frames_every_second()
+{
+    FakeTransport transport;
+    FakeClock     clock;
+    CanController controller(transport, clock);
+    configure_controller(controller);
+    SparkMaxQueued  spark(controller, 3);
+    const can_frame status_enable = Commands::to_can_frame(Commands::SparkMax::build_status_frames_enabled(3));
+
+    // Sent even without a setpoint.
+    controller.update(0);
+    TEST_ASSERT_EQUAL_size_t(1, transport.sent.size());
+    assert_frame_equal(status_enable, transport.sent[0]);
+    controller.update(0);
+    TEST_ASSERT_EQUAL_size_t(1, transport.sent.size());
+
+    clock.now = 1000;
+    controller.update(0);
+    TEST_ASSERT_EQUAL_size_t(2, transport.sent.size());
+    assert_frame_equal(status_enable, transport.sent[1]);
+}
+
+void test_secondary_heartbeat_follows_universal_heartbeat()
+{
+    FakeTransport transport;
+    FakeClock     clock;
+    CanController controller(transport, clock);
+    controller.set_send_interval(0);
+
+    // No registered SPARK: only the universal heartbeat.
+    TEST_ASSERT_TRUE(controller.update(20) == CanController::Error::Ok);
+    TEST_ASSERT_EQUAL_size_t(1, transport.sent.size());
+    assert_frame_equal(heartbeat_to_canframe(default_heartbeat()), transport.sent[0]);
+    transport.sent.clear();
+
+    // Opt-in: creating a queued SPARK does not enable it in the secondary heartbeat.
+    SparkMaxQueued spark3(controller, 3);
+    TEST_ASSERT_EQUAL_UINT64(0, controller.secondary_heartbeat_mask());
+    TEST_ASSERT_TRUE(controller.set_secondary_heartbeat_device(3, true) == CanController::Error::Ok);
+    {
+        TEST_ASSERT_TRUE(controller.set_secondary_heartbeat_device(5, true) == CanController::Error::Ok);
+        TEST_ASSERT_EQUAL_UINT64((1ull << 3) | (1ull << 5), controller.secondary_heartbeat_mask());
+
+        TEST_ASSERT_TRUE(controller.update(20) == CanController::Error::Ok);
+        TEST_ASSERT_EQUAL_size_t(2, transport.sent.size());
+        assert_frame_equal(heartbeat_to_canframe(default_heartbeat()), transport.sent[0]);
+        assert_frame_equal(Commands::to_can_frame(Commands::SparkMax::build_secondary_heartbeat(0x28)),
+                           transport.sent[1]);
+        TEST_ASSERT_EQUAL_UINT32(33893504u | EFF_FLAG, transport.sent[1].can_id);
+        TEST_ASSERT_EQUAL_UINT8(8, transport.sent[1].can_dlc);
+        TEST_ASSERT_EQUAL_UINT8(0x28, transport.sent[1].data[0]);
+        for (int i = 1; i < 8; ++i)
+            TEST_ASSERT_EQUAL_UINT8(0, transport.sent[1].data[i]);
+        TEST_ASSERT_TRUE(controller.set_secondary_heartbeat_device(5, false) == CanController::Error::Ok);
+    }
+    TEST_ASSERT_EQUAL_UINT64(1ull << 3, controller.secondary_heartbeat_mask());
+    TEST_ASSERT_TRUE(controller.set_secondary_heartbeat_device(64, true) == CanController::Error::InvalidArgument);
+    TEST_ASSERT_EQUAL_UINT64(1ull << 3, controller.secondary_heartbeat_mask());
 }
 
 void test_ctre_queued_sends_talon_and_victor_frames()
@@ -452,14 +516,15 @@ void test_periodic_error_and_expiration()
     CanController controller(transport, clock);
     configure_controller(controller);
     SparkMaxQueued motor(controller, 1);
+    TEST_ASSERT_TRUE(controller.update(0) == CanController::Error::Ok); // Status-frame enable.
     TEST_ASSERT_EQUAL(MCP2515::ERROR_OK, motor.set_duty_cycle(0.5f));
     transport.failures_remaining = 1;
     TEST_ASSERT_TRUE(controller.update(0) == CanController::Error::TransmitFailed);
     TEST_ASSERT_TRUE(controller.update(0) == CanController::Error::Ok);
-    TEST_ASSERT_EQUAL_size_t(1, transport.sent.size());
+    TEST_ASSERT_EQUAL_size_t(2, transport.sent.size());
     clock.now = 101;
     TEST_ASSERT_TRUE(controller.update(0) == CanController::Error::Ok);
-    TEST_ASSERT_EQUAL_size_t(1, transport.sent.size());
+    TEST_ASSERT_EQUAL_size_t(2, transport.sent.size());
 }
 
 void run_commands_tests();
@@ -478,6 +543,8 @@ int main(int argc, char** argv)
     RUN_TEST(test_controller_retries_queue_head_in_fifo_order);
     RUN_TEST(test_flush_times_out_when_transport_fails);
     RUN_TEST(test_spark_queued_sends_control_and_configuration_frames);
+    RUN_TEST(test_spark_queued_reenables_status_frames_every_second);
+    RUN_TEST(test_secondary_heartbeat_follows_universal_heartbeat);
     RUN_TEST(test_ctre_queued_sends_talon_and_victor_frames);
     RUN_TEST(test_destroyed_periodic_sender_is_unregistered);
     RUN_TEST(test_unregistered_queued_motor_reports_failure);

@@ -36,9 +36,15 @@ struct MCP2515
         return ERROR_OK;
     }
 
+    ERROR setNormalMode()
+    {
+        return normal_mode_result;
+    }
+
+    // Mirrors autowp-mcp2515 1.3.1, whose mode check can never match one-shot mode.
     ERROR setNormalOneShotMode()
     {
-        return ERROR_OK;
+        return ERROR_FAIL;
     }
 
     ERROR sendMessage(const can_frame* frame)
@@ -49,6 +55,7 @@ struct MCP2515
     }
 
     can_frame last_frame{};
-    unsigned  send_attempts = 0;
-    ERROR     send_result   = ERROR_OK;
+    unsigned  send_attempts      = 0;
+    ERROR     send_result        = ERROR_OK;
+    ERROR     normal_mode_result = ERROR_OK;
 };

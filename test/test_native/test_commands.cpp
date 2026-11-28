@@ -36,6 +36,13 @@ static void test_commands_match_spark_class()
     TEST_ASSERT_EQUAL(MCP2515::ERROR_OK, SparkCommands::reset_safe_parameters(direct, 3));
     TEST_ASSERT_EQUAL(MCP2515::ERROR_OK, motor.reset_safe_parameters());
     equal_frame(object.last_frame, direct.last_frame);
+    TEST_ASSERT_EQUAL(MCP2515::ERROR_OK, SparkCommands::enable_status_frames(direct, 3));
+    TEST_ASSERT_EQUAL(MCP2515::ERROR_OK, motor.enable_status_frames());
+    equal_frame(object.last_frame, direct.last_frame);
+    // MASK and ENABLED_BITFIELD, both 0x01FF little-endian.
+    const uint8_t status_payload[4] = {0xFF, 0x01, 0xFF, 0x01};
+    TEST_ASSERT_EQUAL_UINT8(4, direct.last_frame.can_dlc);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(status_payload, direct.last_frame.data, 4);
     TEST_ASSERT_EQUAL(MCP2515::ERROR_OK, SparkCommands::set_primary_encoder_position(direct, 3, -12.5f));
     TEST_ASSERT_EQUAL(MCP2515::ERROR_OK, motor.set_primary_encoder_position(-12.5f));
     equal_frame(object.last_frame, direct.last_frame);
@@ -103,6 +110,15 @@ static void test_commands_configuration_and_pid_slots()
     equal_frame(Commands::to_can_frame(SparkCommands::build_parameter(4, 45, 0)), direct.last_frame);
 }
 
+static void test_normal_one_shot_mode_ignores_library_false_failure()
+{
+    MCP2515 mcp;
+    TEST_ASSERT_EQUAL(MCP2515::ERROR_FAIL, mcp.setNormalOneShotMode()); // Library behavior being worked around.
+    TEST_ASSERT_EQUAL(MCP2515::ERROR_OK, set_normal_one_shot_mode(mcp));
+    mcp.normal_mode_result = MCP2515::ERROR_FAIL; // Broken SPI link still fails.
+    TEST_ASSERT_EQUAL(MCP2515::ERROR_FAIL, set_normal_one_shot_mode(mcp));
+}
+
 static void test_commands_ctre_and_error_propagation()
 {
     MCP2515   direct;
@@ -152,4 +168,5 @@ void run_commands_tests()
     RUN_TEST(test_commands_encode_setpoint_defaults_and_clamping);
     RUN_TEST(test_commands_configuration_and_pid_slots);
     RUN_TEST(test_commands_ctre_and_error_propagation);
+    RUN_TEST(test_normal_one_shot_mode_ignores_library_false_failure);
 }

@@ -2,6 +2,7 @@
 
 #include "low_level/frc_can.h"
 #include "low_level/low_ctrelectronics.h"
+#include "mcp2515_mode.h"
 
 #include <mcp2515.h>
 #include <stdint.h>
@@ -98,6 +99,23 @@ namespace CanControl
         void set_heartbeat_state(const heartbeat::RobotState& state);
 
         /**
+         * @brief Enables or disables one SPARK (bit 1 << device_id) in the REV secondary heartbeat.
+         * Opt-in: the secondary heartbeat is sent right after each universal heartbeat only while at
+         * least one device is enabled. It is only respected while the SPARK is not locked to the
+         * universal heartbeat, which this controller already sends, so most setups do not need it.
+         *
+         * @return Error::Ok, or InvalidArgument if device_id > 63.
+         */
+        Error set_secondary_heartbeat_device(uint8_t device_id, bool enabled);
+
+        /**
+         * @param enabled_mask Bitfield of enabled SPARKs (bit n enables device ID n). 0 stops sending it.
+         */
+        void set_secondary_heartbeat_mask(uint64_t enabled_mask);
+
+        uint64_t secondary_heartbeat_mask() const;
+
+        /**
          * @brief Required for Talon SRX and Victor SPX operation.
          *
          * @param enabled True to enable sending, false to disable.
@@ -165,6 +183,12 @@ namespace CanControl
 
         unsigned long now_ms() const;
 
+        /**
+         * @return The can_id (including flag bits) of the most recent frame whose send failed, 0 if none.
+         * Useful to tell which frame an update() error came from.
+         */
+        uint32_t last_failed_frame_id() const;
+
       private:
         MCP2515*   controller_ = nullptr;
         Transport* transport_  = nullptr;
@@ -193,7 +217,11 @@ namespace CanControl
         unsigned long         time_since_last_heartbeat_ms_ = 0;
         heartbeat::RobotState heartbeat_state_;
 
+        uint64_t secondary_heartbeat_mask_ = 0;
+        uint32_t last_failed_frame_id_     = 0;
+
         Error send_heartbeat();
+        Error send_secondary_heartbeat();
 
         // CTRE Global Enable configuration
         bool          ctre_enable_active_             = false; // Disabled by default
