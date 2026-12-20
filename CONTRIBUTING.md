@@ -39,6 +39,25 @@ pio test -e native -v
 
 ## Publishing to PlatformIO Registry
 
+### Automated (GitHub Releases)
+
+Publishing a GitHub Release automatically runs
+[`.github/workflows/publish.yml`](.github/workflows/publish.yml), which verifies
+that the release tag matches `"version"` in [`library.json`](library.json), runs
+tests and embedded builds, and publishes to the PlatformIO Registry.
+
+One-time repository setup:
+
+1. Log in and retrieve your PlatformIO token locally:
+   ```bash
+   pio account login
+   pio account token
+   ```
+2. Add it as a GitHub Actions secret named `PLATFORMIO_AUTH_TOKEN` under
+   **Settings → Secrets and variables → Actions**.
+
+### Manual
+
 1. Bump `"version"` in [`library.json`](library.json).
 2. Run tests:
    ```bash
